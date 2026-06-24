@@ -1,18 +1,207 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsService } from './products.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { ProductSlugAlreadyExistsError } from './errors';
+
+const mockProduct = {
+  id: '1',
+  name: 'Test Product',
+  description: 'A test product',
+  price: 99.99,
+  slug: 'test-product',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+const prismaMock = {
+  product: {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    findMany: jest.fn(),
+    count: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+};
 
 describe('ProductsService', () => {
   let service: ProductsService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ProductsService],
+      providers: [
+        ProductsService,
+        { provide: PrismaService, useValue: prismaMock },
+      ],
     }).compile();
 
     service = module.get<ProductsService>(ProductsService);
+    jest.clearAllMocks();
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('create', () => {
+    it('should create a product when slug does not exist', async () => {
+      prismaMock.product.findUnique.mockResolvedValue(null);
+      prismaMock.product.create.mockResolvedValue(mockProduct);
+
+      const result = await service.create({
+        name: mockProduct.name,
+        description: mockProduct.description,
+        price: mockProduct.price,
+        slug: mockProduct.slug,
+      });
+
+      expect(prismaMock.product.findUnique).toHaveBeenCalledWith({
+        where: { slug: mockProduct.slug },
+      });
+      expect(prismaMock.product.create).toHaveBeenCalledWith({
+        data: {
+          name: mockProduct.name,
+          description: mockProduct.description,
+          price: mockProduct.price,
+          slug: mockProduct.slug,
+        },
+      });
+      expect(result).toEqual(mockProduct);
+    });
+
+    it('should throw ProductSlugAlreadyExistsError when slug already exists', async () => {
+      prismaMock.product.findUnique.mockResolvedValue(mockProduct);
+
+      await expect(
+        service.create({
+          name: 'Another Product',
+          price: 49.99,
+          slug: mockProduct.slug,
+        }),
+      ).rejects.toThrow(ProductSlugAlreadyExistsError);
+
+      expect(prismaMock.product.create).not.toHaveBeenCalled();
+    });
+
+    it('should throw with correct message when slug already exists', async () => {
+      prismaMock.product.findUnique.mockResolvedValue(mockProduct);
+
+      await expect(
+        service.create({ name: 'Another', price: 10, slug: mockProduct.slug }),
+      ).rejects.toThrow(
+        `Product with slug "${mockProduct.slug}" already exists.`,
+      );
+    });
+  });
+
+  describe('findAll', () => {
+    it('should return paginated products with default page and limit', async () => {
+      const products = [mockProduct];
+      prismaMock.product.findMany.mockResolvedValue(products);
+      prismaMock.product.count.mockResolvedValue(1);
+
+      const result = await service.findAll();
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith({
+        skip: 0,
+        take: 10,
+      });
+      expect(result).toEqual({
+        data: products,
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      });
+    });
+
+    it('should apply custom page and limit', async () => {
+      prismaMock.product.findMany.mockResolvedValue([]);
+      prismaMock.product.count.mockResolvedValue(25);
+
+      const result = await service.findAll({ page: 3, limit: 5 });
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith({
+        skip: 10,
+        take: 5,
+      });
+      expect(result).toEqual({
+        data: [],
+        total: 25,
+        page: 3,
+        limit: 5,
+        totalPages: 5,
+      });
+    });
+
+    it('should calculate totalPages correctly with remainder', async () => {
+      prismaMock.product.findMany.mockResolvedValue([]);
+      prismaMock.product.count.mockResolvedValue(11);
+
+      const result = await service.findAll({ page: 1, limit: 10 });
+
+      expect(result.totalPages).toBe(2);
+    });
+
+    it('should return totalPages 0 when there are no products', async () => {
+      prismaMock.product.findMany.mockResolvedValue([]);
+      prismaMock.product.count.mockResolvedValue(0);
+
+      const result = await service.findAll();
+
+      expect(result.totalPages).toBe(0);
+    });
+  });
+
+  describe('findOne', () => {
+    it('should return a product by id', async () => {
+      prismaMock.product.findUnique.mockResolvedValue(mockProduct);
+
+      const result = await service.findOne({ id: mockProduct.id });
+
+      expect(prismaMock.product.findUnique).toHaveBeenCalledWith({
+        where: { id: mockProduct.id },
+      });
+      expect(result).toEqual(mockProduct);
+    });
+
+    it('should return null when product is not found', async () => {
+      prismaMock.product.findUnique.mockResolvedValue(null);
+
+      const result = await service.findOne({ id: 'non-existent' });
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe('update', () => {
+    it('should update a product', async () => {
+      const updatedProduct = { ...mockProduct, name: 'Updated Name' };
+      prismaMock.product.update.mockResolvedValue(updatedProduct);
+
+      const result = await service.update(
+        { id: mockProduct.id },
+        { name: 'Updated Name' },
+      );
+
+      expect(prismaMock.product.update).toHaveBeenCalledWith({
+        where: { id: mockProduct.id },
+        data: { name: 'Updated Name' },
+      });
+      expect(result).toEqual(updatedProduct);
+    });
+  });
+
+  describe('remove', () => {
+    it('should delete a product', async () => {
+      prismaMock.product.delete.mockResolvedValue(mockProduct);
+
+      const result = await service.remove({ id: mockProduct.id });
+
+      expect(prismaMock.product.delete).toHaveBeenCalledWith({
+        where: { id: mockProduct.id },
+      });
+      expect(result).toEqual(mockProduct);
+    });
   });
 });

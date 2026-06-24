@@ -2,19 +2,130 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 
+const mockProduct = {
+  id: '1',
+  name: 'Test Product',
+  description: 'A test product',
+  price: 99.99,
+  slug: 'test-product',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+const serviceMock = {
+  create: jest.fn(),
+  findAll: jest.fn(),
+  findOne: jest.fn(),
+  update: jest.fn(),
+  remove: jest.fn(),
+};
+
 describe('ProductsController', () => {
   let controller: ProductsController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ProductsController],
-      providers: [ProductsService],
+      providers: [{ provide: ProductsService, useValue: serviceMock }],
     }).compile();
 
     controller = module.get<ProductsController>(ProductsController);
+    jest.clearAllMocks();
   });
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('create', () => {
+    it('should call service.create with the dto and return the result', async () => {
+      serviceMock.create.mockResolvedValue(mockProduct);
+
+      const dto = {
+        name: mockProduct.name,
+        description: mockProduct.description,
+        price: mockProduct.price,
+        slug: mockProduct.slug,
+      };
+
+      const result = await controller.create(dto);
+
+      expect(serviceMock.create).toHaveBeenCalledWith(dto);
+      expect(result).toEqual(mockProduct);
+    });
+  });
+
+  describe('findAll', () => {
+    it('should call service.findAll with parsed page and limit', async () => {
+      const paginated = {
+        data: [mockProduct],
+        total: 1,
+        page: 2,
+        limit: 5,
+        totalPages: 1,
+      };
+      serviceMock.findAll.mockResolvedValue(paginated);
+
+      const result = await controller.findAll('2', '5');
+
+      expect(serviceMock.findAll).toHaveBeenCalledWith({ page: 2, limit: 5 });
+      expect(result).toEqual(paginated);
+    });
+
+    it('should pass undefined when page and limit are not provided', async () => {
+      serviceMock.findAll.mockResolvedValue({
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+      });
+
+      await controller.findAll(undefined, undefined);
+
+      expect(serviceMock.findAll).toHaveBeenCalledWith({
+        page: undefined,
+        limit: undefined,
+      });
+    });
+  });
+
+  describe('findOne', () => {
+    it('should call service.findOne with the id and return the result', async () => {
+      serviceMock.findOne.mockResolvedValue(mockProduct);
+
+      const result = await controller.findOne(mockProduct.id);
+
+      expect(serviceMock.findOne).toHaveBeenCalledWith({ id: mockProduct.id });
+      expect(result).toEqual(mockProduct);
+    });
+  });
+
+  describe('update', () => {
+    it('should call service.update with id and dto and return the result', async () => {
+      const updatedProduct = { ...mockProduct, name: 'Updated' };
+      serviceMock.update.mockResolvedValue(updatedProduct);
+
+      const result = await controller.update(mockProduct.id, {
+        name: 'Updated',
+      });
+
+      expect(serviceMock.update).toHaveBeenCalledWith(
+        { id: mockProduct.id },
+        { name: 'Updated' },
+      );
+      expect(result).toEqual(updatedProduct);
+    });
+  });
+
+  describe('remove', () => {
+    it('should call service.remove with the id and return the result', async () => {
+      serviceMock.remove.mockResolvedValue(mockProduct);
+
+      const result = await controller.remove(mockProduct.id);
+
+      expect(serviceMock.remove).toHaveBeenCalledWith({ id: mockProduct.id });
+      expect(result).toEqual(mockProduct);
+    });
   });
 });
