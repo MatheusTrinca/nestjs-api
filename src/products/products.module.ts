@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ProductsService } from './products.service';
-import { ProductsController } from './products.controller';
+import { AdminProductsService } from './admin/admin-products.service';
+import { AdminProductsController } from './admin/admin-products.controller';
 import { PrismaModule } from 'src/prisma/prisma.module';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [ProductsController],
-  providers: [ProductsService],
+  controllers: [AdminProductsController],
+  providers: [AdminProductsService],
 })
 export class ProductsModule {}

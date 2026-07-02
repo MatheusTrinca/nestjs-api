@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { Prisma } from 'generated/prisma/client';
 import { ProductSlugAlreadyExistsError } from './errors';
+import { NotFoundError } from 'src/common/errors';
 
 @Injectable()
-export class ProductsService {
+export class AdminProductsService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(data: Prisma.ProductCreateInput) {
@@ -32,18 +33,36 @@ export class ProductsService {
     return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  findOne(where: Prisma.ProductWhereUniqueInput) {
-    return this.prismaService.product.findUnique({ where });
+  async findOne(where: Prisma.ProductWhereUniqueInput) {
+    const product = await this.prismaService.product.findFirst({ where });
+
+    if (!product) {
+      throw new NotFoundError('Product', where.id || '');
+    }
+
+    return product;
   }
 
-  update(
+  async update(
     where: Prisma.ProductWhereUniqueInput,
     data: Prisma.ProductUpdateInput,
   ) {
+    const product = await this.prismaService.product.findFirst({ where });
+
+    if (!product) {
+      throw new NotFoundError('Product', where.id || '');
+    }
+
     return this.prismaService.product.update({ where, data });
   }
 
-  remove(where: Prisma.ProductWhereUniqueInput) {
+  async remove(where: Prisma.ProductWhereUniqueInput) {
+    const product = await this.prismaService.product.findFirst({ where });
+
+    if (!product) {
+      throw new NotFoundError('Product', where.id || '');
+    }
+
     return this.prismaService.product.delete({ where });
   }
 }

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ProductsController } from './products.controller';
-import { ProductsService } from './products.service';
+import { AdminProductsController } from './admin-products.controller';
+import { AdminProductsService } from './admin-products.service';
 
 const mockProduct = {
   id: '1',
@@ -20,16 +20,16 @@ const serviceMock = {
   remove: jest.fn(),
 };
 
-describe('ProductsController', () => {
-  let controller: ProductsController;
+describe('AdminProductsController', () => {
+  let controller: AdminProductsController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [ProductsController],
-      providers: [{ provide: ProductsService, useValue: serviceMock }],
+      controllers: [AdminProductsController],
+      providers: [{ provide: AdminProductsService, useValue: serviceMock }],
     }).compile();
 
-    controller = module.get<ProductsController>(ProductsController);
+    controller = module.get<AdminProductsController>(AdminProductsController);
     jest.clearAllMocks();
   });
 
