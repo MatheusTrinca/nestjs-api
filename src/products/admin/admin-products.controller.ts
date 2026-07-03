@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -10,7 +11,10 @@ import {
   HttpCode,
   UseFilters,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AdminProductsService } from './admin-products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -19,6 +23,7 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { Role } from 'generated/prisma/enums';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { JwtAccessAuthGuard } from 'src/auth/guards/jwt-access-auth.guard';
+import { productImageMulterOptions } from './config/product-image.multer-options';
 
 @Roles(Role.ADMIN)
 @UseGuards(JwtAccessAuthGuard, RolesGuard)
@@ -54,5 +59,20 @@ export class AdminProductsController {
   @HttpCode(204)
   remove(@Param('id') id: string) {
     return this.adminProductsService.remove({ id });
+  }
+
+  @Post(':id/image')
+  @UseInterceptors(FileInterceptor('file', productImageMulterOptions))
+  uploadImage(
+    @Param('id') id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('No file was sent.');
+    }
+
+    const imageUrl = `/uploads/products/${file.filename}`;
+
+    return this.adminProductsService.update({ id }, { imageUrl });
   }
 }
