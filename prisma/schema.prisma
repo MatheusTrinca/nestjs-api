@@ -13,6 +13,21 @@ datasource db {
   provider = "sqlite"
 }
 
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  email               String
+  password            String
+  role                Role     @default(CUSTOMER)
+  hashedRefreshToken  String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
 model Product {
   id          String   @id @default(cuid())
   name        String

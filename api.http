@@ -36,3 +36,45 @@ GET http://localhost:3000/api/products?page=2&limit=2
 
 ###
 GET http://localhost:3000/api/products/mechanical-keyboard
+
+###
+# @name register
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "c@c.com",
+  "password": "12345678"
+}
+
+###
+# @name login
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "c@c.com",
+  "password": "12345678"
+}
+
+###
+@accessToken = {{ login.response.body.accessToken }}
+@refreshToken = {{ login.response.body.refreshToken }}
+
+###
+# esperado: 403 — usuário registrado nasce CUSTOMER, rota exige ADMIN
+GET http://localhost:3000/api/admin/products
+Authorization: Bearer {{accessToken}}
+
+###
+# @name refresh
+POST http://localhost:3000/api/auth/refresh
+Authorization: Bearer {{refreshToken}}
+
+###
+@newAccessToken = {{ refresh.response.body.accessToken }}
+@newRefreshToken = {{ refresh.response.body.refreshToken }}
+
+###
+POST http://localhost:3000/api/auth/logout
+Authorization: Bearer {{newRefreshToken}}

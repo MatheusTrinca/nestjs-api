@@ -9,12 +9,19 @@ import {
   Query,
   HttpCode,
   UseFilters,
+  UseGuards,
 } from '@nestjs/common';
 import { AdminProductsService } from './admin-products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductAlreadyExistsErrorFilter } from './filters/product-already-exists.filter';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { Role } from 'generated/prisma/enums';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { JwtAccessAuthGuard } from 'src/auth/guards/jwt-access-auth.guard';
 
+@Roles(Role.ADMIN)
+@UseGuards(JwtAccessAuthGuard, RolesGuard)
 @UseFilters(ProductAlreadyExistsErrorFilter)
 @Controller('admin/products')
 export class AdminProductsController {

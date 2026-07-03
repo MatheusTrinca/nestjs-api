@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AdminProductsService } from './admin-products.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ProductSlugAlreadyExistsError } from './errors';
+import { NotFoundError } from 'src/common/errors';
 
 const mockProduct = {
   id: '1',
@@ -16,6 +17,7 @@ const mockProduct = {
 const prismaMock = {
   product: {
     findUnique: jest.fn(),
+    findFirst: jest.fn(),
     create: jest.fn(),
     findMany: jest.fn(),
     count: jest.fn(),
@@ -155,28 +157,29 @@ describe('AdminProductsService', () => {
 
   describe('findOne', () => {
     it('should return a product by id', async () => {
-      prismaMock.product.findUnique.mockResolvedValue(mockProduct);
+      prismaMock.product.findFirst.mockResolvedValue(mockProduct);
 
       const result = await service.findOne({ id: mockProduct.id });
 
-      expect(prismaMock.product.findUnique).toHaveBeenCalledWith({
+      expect(prismaMock.product.findFirst).toHaveBeenCalledWith({
         where: { id: mockProduct.id },
       });
       expect(result).toEqual(mockProduct);
     });
 
-    it('should return null when product is not found', async () => {
-      prismaMock.product.findUnique.mockResolvedValue(null);
+    it('should throw NotFoundError when product is not found', async () => {
+      prismaMock.product.findFirst.mockResolvedValue(null);
 
-      const result = await service.findOne({ id: 'non-existent' });
-
-      expect(result).toBeNull();
+      await expect(service.findOne({ id: 'non-existent' })).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
   describe('update', () => {
     it('should update a product', async () => {
       const updatedProduct = { ...mockProduct, name: 'Updated Name' };
+      prismaMock.product.findFirst.mockResolvedValue(mockProduct);
       prismaMock.product.update.mockResolvedValue(updatedProduct);
 
       const result = await service.update(
@@ -184,24 +187,51 @@ describe('AdminProductsService', () => {
         { name: 'Updated Name' },
       );
 
+      expect(prismaMock.product.findFirst).toHaveBeenCalledWith({
+        where: { id: mockProduct.id },
+      });
       expect(prismaMock.product.update).toHaveBeenCalledWith({
         where: { id: mockProduct.id },
         data: { name: 'Updated Name' },
       });
       expect(result).toEqual(updatedProduct);
     });
+
+    it('should throw NotFoundError when product does not exist', async () => {
+      prismaMock.product.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.update({ id: 'non-existent' }, { name: 'Updated Name' }),
+      ).rejects.toThrow(NotFoundError);
+
+      expect(prismaMock.product.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('remove', () => {
     it('should delete a product', async () => {
+      prismaMock.product.findFirst.mockResolvedValue(mockProduct);
       prismaMock.product.delete.mockResolvedValue(mockProduct);
 
       const result = await service.remove({ id: mockProduct.id });
 
+      expect(prismaMock.product.findFirst).toHaveBeenCalledWith({
+        where: { id: mockProduct.id },
+      });
       expect(prismaMock.product.delete).toHaveBeenCalledWith({
         where: { id: mockProduct.id },
       });
       expect(result).toEqual(mockProduct);
+    });
+
+    it('should throw NotFoundError when product does not exist', async () => {
+      prismaMock.product.findFirst.mockResolvedValue(null);
+
+      await expect(service.remove({ id: 'non-existent' })).rejects.toThrow(
+        NotFoundError,
+      );
+
+      expect(prismaMock.product.delete).not.toHaveBeenCalled();
     });
   });
 });
