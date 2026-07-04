@@ -1,11 +1,36 @@
 import 'dotenv/config';
 import { PrismaClient } from '../generated/prisma/client';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import * as bcrypt from 'bcrypt';
 
 const adapter = new PrismaBetterSqlite3({ url: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  const saltRounds = Number(process.env.SALT_ROUNDS) || 10;
+
+  await prisma.user.deleteMany();
+
+  const adminPassword = await bcrypt.hash('admin123', saltRounds);
+  const customerPassword = await bcrypt.hash('user1234', saltRounds);
+
+  await prisma.user.createMany({
+    data: [
+      {
+        email: 'admin@admin.com',
+        password: adminPassword,
+        role: 'ADMIN',
+      },
+      {
+        email: 'user@user.com',
+        password: customerPassword,
+        role: 'CUSTOMER',
+      },
+    ],
+  });
+
+  console.log('Users seeded: admin@admin.com (ADMIN), user@user.com (CUSTOMER)');
+
   await prisma.product.deleteMany();
 
   await prisma.product.createMany({

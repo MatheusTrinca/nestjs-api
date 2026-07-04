@@ -2,11 +2,12 @@
 # @name createProduct
 POST http://localhost:3000/api/admin/products
 Content-Type: application/json
+Authorization: Bearer {{accessToken}}
 
 {
-  "name": "Product 2",
+  "name": "Product 1",
   "description": "Description of Product 1",
-  "slug": "product-2",
+  "slug": "product-1",
   "price": 12.99
 }
 
@@ -19,6 +20,7 @@ GET http://localhost:3000/api/admin/products?page=1&limit=10
 ###
 GET http://localhost:3000/api/admin/products/{{productId}}
 
+###
 PATCH http://localhost:3000/api/admin/products/{{productId}}
 Content-Type: application/json
 {
@@ -43,7 +45,7 @@ POST http://localhost:3000/api/auth/register
 Content-Type: application/json
 
 {
-  "email": "c@c.com",
+  "email": "admin@admin.com",
   "password": "12345678"
 }
 
@@ -53,8 +55,8 @@ POST http://localhost:3000/api/auth/login
 Content-Type: application/json
 
 {
-  "email": "c@c.com",
-  "password": "12345678"
+  "email": "admin@admin.com",
+  "password": "admin123"
 }
 
 ###
@@ -78,3 +80,16 @@ Authorization: Bearer {{refreshToken}}
 ###
 POST http://localhost:3000/api/auth/logout
 Authorization: Bearer {{newRefreshToken}}
+
+###
+# Upload de imagem para um produto (multipart/form-data)
+POST http://localhost:3000/api/admin/products/{{productId}}/image
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="product.jpg"
+Content-Type: image/jpeg
+
+< "C:\Users\felip\Downloads\event1.webp"
+--boundary--

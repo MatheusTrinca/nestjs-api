@@ -128,4 +128,33 @@ describe('AdminProductsController', () => {
       expect(result).toEqual(mockProduct);
     });
   });
+
+  describe('uploadImage', () => {
+    const mockFile = {
+      filename: 'product-image.jpg',
+      originalname: 'product.jpg',
+      mimetype: 'image/jpeg',
+      size: 1024,
+    } as Express.Multer.File;
+
+    it('should call service.update with the imageUrl and return the result', async () => {
+      const updatedProduct = { ...mockProduct, imageUrl: '/uploads/products/product-image.jpg' };
+      serviceMock.update.mockResolvedValue(updatedProduct);
+
+      const result = await controller.uploadImage(mockProduct.id, mockFile);
+
+      expect(serviceMock.update).toHaveBeenCalledWith(
+        { id: mockProduct.id },
+        { imageUrl: '/uploads/products/product-image.jpg' },
+      );
+      expect(result).toEqual(updatedProduct);
+    });
+
+    it('should throw BadRequestException when no file is provided', async () => {
+      await expect(controller.uploadImage(mockProduct.id, undefined)).rejects.toThrow(
+        'No file was sent.',
+      );
+      expect(serviceMock.update).not.toHaveBeenCalled();
+    });
+  });
 });
