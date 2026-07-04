@@ -8,12 +8,14 @@ const mockProduct = {
   description: 'A test product',
   price: 99.99,
   slug: 'test-product',
+  userId: 'user-1',
   createdAt: new Date(),
   updatedAt: new Date(),
 };
 
 const productsServiceMock = {
   findAll: jest.fn(),
+  findByUserId: jest.fn(),
   findOne: jest.fn(),
 };
 
@@ -43,6 +45,18 @@ describe('ProductsController', () => {
       const result = await controller.findAll(queryDto);
 
       expect(productsServiceMock.findAll).toHaveBeenCalledWith(queryDto);
+      expect(result).toEqual(products);
+    });
+  });
+
+  describe('findMyProducts', () => {
+    it('should call service.findByUserId with the current user id', async () => {
+      const products = [mockProduct];
+      productsServiceMock.findByUserId.mockResolvedValue(products);
+
+      const result = await controller.findMyProducts({ id: mockProduct.userId });
+
+      expect(productsServiceMock.findByUserId).toHaveBeenCalledWith(mockProduct.userId);
       expect(result).toEqual(products);
     });
   });

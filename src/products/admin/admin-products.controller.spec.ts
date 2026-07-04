@@ -8,6 +8,7 @@ const mockProduct = {
   description: 'A test product',
   price: 99.99,
   slug: 'test-product',
+  userId: 'user-1',
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -16,6 +17,7 @@ const serviceMock = {
   create: jest.fn(),
   findAll: jest.fn(),
   findOne: jest.fn(),
+  findByUserEmail: jest.fn(),
   update: jest.fn(),
   remove: jest.fn(),
 };
@@ -46,6 +48,7 @@ describe('AdminProductsController', () => {
         description: mockProduct.description,
         price: mockProduct.price,
         slug: mockProduct.slug,
+        userId: mockProduct.userId,
       };
 
       const result = await controller.create(dto);
@@ -101,30 +104,48 @@ describe('AdminProductsController', () => {
     });
   });
 
+  describe('findByUserEmail', () => {
+    it('should call service.findByUserEmail with the email and return the result', async () => {
+      const products = [mockProduct];
+      serviceMock.findByUserEmail.mockResolvedValue(products);
+
+      const result = await controller.findByUserEmail('admin@admin.com');
+
+      expect(serviceMock.findByUserEmail).toHaveBeenCalledWith('admin@admin.com');
+      expect(result).toEqual(products);
+    });
+  });
+
   describe('update', () => {
-    it('should call service.update with id and dto and return the result', async () => {
+    it('should call service.update with id, dto and user id, and return the result', async () => {
       const updatedProduct = { ...mockProduct, name: 'Updated' };
       serviceMock.update.mockResolvedValue(updatedProduct);
 
-      const result = await controller.update(mockProduct.id, {
-        name: 'Updated',
-      });
+      const result = await controller.update(
+        mockProduct.id,
+        { name: 'Updated' },
+        { id: mockProduct.userId },
+      );
 
       expect(serviceMock.update).toHaveBeenCalledWith(
         { id: mockProduct.id },
         { name: 'Updated' },
+        mockProduct.userId,
       );
       expect(result).toEqual(updatedProduct);
     });
   });
 
   describe('remove', () => {
-    it('should call service.remove with the id and return the result', async () => {
+    it('should call service.remove with id and user id, and return the result', async () => {
       serviceMock.remove.mockResolvedValue(mockProduct);
 
-      const result = await controller.remove(mockProduct.id);
+      const result = await controller.remove(mockProduct.id, { id: mockProduct.userId });
 
-      expect(serviceMock.remove).toHaveBeenCalledWith({ id: mockProduct.id });
+      expect(serviceMock.remove).toHaveBeenCalledWith(
+        { id: mockProduct.id },
+        mockProduct.userId,
+      );
       expect(result).toEqual(mockProduct);
     });
   });
@@ -137,23 +158,28 @@ describe('AdminProductsController', () => {
       size: 1024,
     } as Express.Multer.File;
 
-    it('should call service.update with the imageUrl and return the result', async () => {
+    it('should call service.update with imageUrl and user id, and return the result', async () => {
       const updatedProduct = { ...mockProduct, imageUrl: '/uploads/products/product-image.jpg' };
       serviceMock.update.mockResolvedValue(updatedProduct);
 
-      const result = await controller.uploadImage(mockProduct.id, mockFile);
+      const result = await controller.uploadImage(
+        mockProduct.id,
+        mockFile,
+        { id: mockProduct.userId },
+      );
 
       expect(serviceMock.update).toHaveBeenCalledWith(
         { id: mockProduct.id },
         { imageUrl: '/uploads/products/product-image.jpg' },
+        mockProduct.userId,
       );
       expect(result).toEqual(updatedProduct);
     });
 
-    it('should throw BadRequestException when no file is provided', async () => {
-      await expect(controller.uploadImage(mockProduct.id, undefined)).rejects.toThrow(
-        'No file was sent.',
-      );
+    it('should throw BadRequestException when no file is provided', () => {
+      expect(() =>
+        controller.uploadImage(mockProduct.id, undefined, { id: mockProduct.userId }),
+      ).toThrow('No file was sent.');
       expect(serviceMock.update).not.toHaveBeenCalled();
     });
   });

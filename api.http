@@ -8,7 +8,8 @@ Authorization: Bearer {{accessToken}}
   "name": "Product 1",
   "description": "Description of Product 1",
   "slug": "product-1",
-  "price": 12.99
+  "price": 12.99,
+  "userId": "USER_ID_HERE"
 }
 
 ###
@@ -16,6 +17,10 @@ Authorization: Bearer {{accessToken}}
 
 ###
 GET http://localhost:3000/api/admin/products?page=1&limit=10
+
+###
+GET http://localhost:3000/api/admin/products/by-email?email=admin@admin.com
+Authorization: Bearer {{accessToken}}
 
 ###
 GET http://localhost:3000/api/admin/products/{{productId}}
@@ -35,6 +40,10 @@ DELETE http://localhost:3000/api/admin/products/{{productId}}
 
 ###
 GET http://localhost:3000/api/products?page=2&limit=2
+
+###
+GET http://localhost:3000/api/products/my-products
+Authorization: Bearer {{accessToken}}
 
 ###
 GET http://localhost:3000/api/products/mechanical-keyboard

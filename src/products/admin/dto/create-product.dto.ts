@@ -30,4 +30,8 @@ export class CreateProductDto {
   @MaxLength(100)
   @IsNotEmpty()
   slug: string;
+
+  @IsString()
+  @IsNotEmpty()
+  userId: string;
 }

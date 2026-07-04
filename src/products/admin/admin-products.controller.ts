@@ -19,15 +19,17 @@ import { AdminProductsService } from './admin-products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductAlreadyExistsErrorFilter } from './filters/product-already-exists.filter';
+import { ProductOwnershipFilter } from './filters/product-ownership.filter';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { Role } from 'generated/prisma/enums';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { JwtAccessAuthGuard } from 'src/auth/guards/jwt-access-auth.guard';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { productImageMulterOptions } from './config/product-image.multer-options';
 
 @Roles(Role.ADMIN)
 @UseGuards(JwtAccessAuthGuard, RolesGuard)
-@UseFilters(ProductAlreadyExistsErrorFilter)
+@UseFilters(ProductAlreadyExistsErrorFilter, ProductOwnershipFilter)
 @Controller('admin/products')
 export class AdminProductsController {
   constructor(private readonly adminProductsService: AdminProductsService) {}
@@ -45,27 +47,37 @@ export class AdminProductsController {
     });
   }
 
+  @Get('by-email')
+  findByUserEmail(@Query('email') email: string) {
+    return this.adminProductsService.findByUserEmail(email);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.adminProductsService.findOne({ id });
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
-    return this.adminProductsService.update({ id }, updateProductDto);
+  update(
+    @Param('id') id: string,
+    @Body() updateProductDto: UpdateProductDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.adminProductsService.update({ id }, updateProductDto, user.id);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.adminProductsService.remove({ id });
+  remove(@Param('id') id: string, @CurrentUser() user: { id: string }) {
+    return this.adminProductsService.remove({ id }, user.id);
   }
 
   @Post(':id/image')
   @UseInterceptors(FileInterceptor('file', productImageMulterOptions))
   uploadImage(
     @Param('id') id: string,
-    @UploadedFile() file?: Express.Multer.File,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: { id: string },
   ) {
     if (!file) {
       throw new BadRequestException('No file was sent.');
@@ -73,6 +85,6 @@ export class AdminProductsController {
 
     const imageUrl = `/uploads/products/${file.filename}`;
 
-    return this.adminProductsService.update({ id }, { imageUrl });
+    return this.adminProductsService.update({ id }, { imageUrl }, user.id);
   }
 }

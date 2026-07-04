@@ -23,6 +23,10 @@ export class ProductsService {
     });
   }
 
+  findByUserId(userId: string) {
+    return this.prismaService.product.findMany({ where: { userId } });
+  }
+
   async findOne(where: Prisma.ProductWhereUniqueInput) {
     const product = await this.prismaService.product.findFirst({ where });
 

@@ -9,6 +9,7 @@ const mockProduct = {
   description: 'A test product',
   price: 99.99,
   slug: 'test-product',
+  userId: 'user-1',
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -74,6 +75,28 @@ describe('ProductsService', () => {
         skip: 0,
         take: 15,
       });
+    });
+  });
+
+  describe('findByUserId', () => {
+    it('should return products for a given userId', async () => {
+      const products = [mockProduct];
+      prismaMock.product.findMany.mockResolvedValue(products);
+
+      const result = await service.findByUserId(mockProduct.userId);
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith({
+        where: { userId: mockProduct.userId },
+      });
+      expect(result).toEqual(products);
+    });
+
+    it('should return empty array when user has no products', async () => {
+      prismaMock.product.findMany.mockResolvedValue([]);
+
+      const result = await service.findByUserId('other-user');
+
+      expect(result).toEqual([]);
     });
   });
 

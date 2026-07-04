@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { Prisma } from 'generated/prisma/client';
-import { ProductSlugAlreadyExistsError } from './errors';
+import { ProductOwnershipError, ProductSlugAlreadyExistsError } from './errors';
 import { NotFoundError } from 'src/common/errors';
 
 @Injectable()
@@ -46,6 +46,7 @@ export class AdminProductsService {
   async update(
     where: Prisma.ProductWhereUniqueInput,
     data: Prisma.ProductUpdateInput,
+    requestingUserId: string,
   ) {
     const product = await this.prismaService.product.findFirst({ where });
 
@@ -53,14 +54,28 @@ export class AdminProductsService {
       throw new NotFoundError('Product', where.id || '');
     }
 
+    if (product.userId !== requestingUserId) {
+      throw new ProductOwnershipError();
+    }
+
     return this.prismaService.product.update({ where, data });
   }
 
-  async remove(where: Prisma.ProductWhereUniqueInput) {
+  async findByUserEmail(email: string) {
+    return this.prismaService.product.findMany({
+      where: { user: { email } },
+    });
+  }
+
+  async remove(where: Prisma.ProductWhereUniqueInput, requestingUserId: string) {
     const product = await this.prismaService.product.findFirst({ where });
 
     if (!product) {
       throw new NotFoundError('Product', where.id || '');
+    }
+
+    if (product.userId !== requestingUserId) {
+      throw new ProductOwnershipError();
     }
 
     return this.prismaService.product.delete({ where });

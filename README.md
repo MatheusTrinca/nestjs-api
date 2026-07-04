@@ -1,98 +1,147 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# NestJS API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+REST API built with NestJS, Prisma and SQLite. Covers authentication with JWT (access + refresh tokens), role-based authorization, product management with image upload, and ownership enforcement.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Tech stack
 
-## Description
+- **NestJS 11** — framework
+- **Prisma 7** + **better-sqlite3** — ORM + database
+- **Passport** — authentication strategies (local, JWT access, JWT refresh)
+- **bcrypt** — password hashing
+- **Multer** — file upload
+- **class-validator / class-transformer** — request validation
+- **Jest** — unit tests
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Data model
 
-## Project setup
+```
+User
+  id, email (unique), password, role (CUSTOMER | ADMIN)
+  hashedRefreshToken, products[]
 
-```bash
-$ npm install
+Product
+  id, name, slug (unique), description, price, imageUrl
+  userId → User
 ```
 
-## Compile and run the project
+## Environment variables
 
-```bash
-# development
-$ npm run start
+Create a `.env` file at the project root:
 
-# watch mode
-$ npm run start:dev
+```env
+DATABASE_URL="file:./dev.db"
+PORT=3000
+NODE_ENV=development
 
-# production mode
-$ npm run start:prod
+JWT_ACCESS_SECRET=your_access_secret
+JWT_ACCESS_EXPIRES_IN=15m
+
+JWT_REFRESH_SECRET=your_refresh_secret
+JWT_REFRESH_EXPIRES_IN=7d
+
+SALT_ROUNDS=10
 ```
 
-## Run tests
+## Setup
+
+```bash
+npm install
+
+# apply migrations and generate Prisma client
+npx prisma migrate dev
+
+# seed the database (creates admin + customer users and 10 products)
+npm run seed
+```
+
+Seed credentials:
+
+| Email | Password | Role |
+|---|---|---|
+| admin@admin.com | admin123 | ADMIN |
+| user@user.com | user1234 | CUSTOMER |
+
+## Running
+
+```bash
+# development (watch mode)
+npm run start:dev
+
+# production
+npm run start:prod
+```
+
+The API is available at `http://localhost:3000/api`.
+
+Static uploads are served at `http://localhost:3000/uploads`.
+
+## API endpoints
+
+### Auth
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/auth/register` | — | Register a new user (CUSTOMER role) |
+| POST | `/api/auth/login` | — | Login, returns access + refresh tokens |
+| POST | `/api/auth/refresh` | Refresh token | Issue new token pair |
+| POST | `/api/auth/logout` | Refresh token | Invalidate refresh token |
+
+### Public products
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/products` | — | List products (supports `name`, `page`, `limit`) |
+| GET | `/api/products/my-products` | Access token | List products owned by the logged-in user |
+| GET | `/api/products/:slug` | — | Get product by slug |
+
+### Admin products (`ADMIN` role required)
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/admin/products` | Access token | Create product |
+| GET | `/api/admin/products` | Access token | List products (paginated) |
+| GET | `/api/admin/products/by-email?email=` | Access token | List products by owner email |
+| GET | `/api/admin/products/:id` | Access token | Get product by id |
+| PATCH | `/api/admin/products/:id` | Access token | Update product (owner only) |
+| DELETE | `/api/admin/products/:id` | Access token | Delete product (owner only) |
+| POST | `/api/admin/products/:id/image` | Access token | Upload product image (owner only) |
+
+## Authorization rules
+
+- `register` creates users with `CUSTOMER` role. Role changes must be done via seed or direct DB access.
+- Admin routes require `ADMIN` role via `RolesGuard`.
+- `update`, `remove` and `uploadImage` check product ownership — only the user who created the product can modify or delete it (returns `403` otherwise).
+
+## Tests
 
 ```bash
 # unit tests
-$ npm run test
+npm run test
+
+# unit tests in watch mode
+npm run test:watch
+
+# coverage report
+npm run test:cov
 
 # e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run test:e2e
 ```
 
-## Deployment
+## Project structure
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
 ```
+src/
+├── auth/               # JWT + local strategies, guards, decorators, filters
+├── common/             # Shared errors and exception filters
+├── config/             # Env validation and config factories
+├── prisma/             # PrismaService and module
+├── products/
+│   ├── admin/          # Admin CRUD, ownership guard, image upload
+│   └── public/         # Public read endpoints
+└── users/              # UsersService (create, find, update refresh token)
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+prisma/
+├── schema.prisma
+└── seed.ts
+```
